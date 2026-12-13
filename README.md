@@ -1,4 +1,4 @@
-```markdown
+
 # 💧 HydroTrack: Smart Hydration Tracking & Wellness Management App
 
 **Course:** SSW3401 Mobile Application Development (Semester 1, 2026/2027)  
@@ -120,4 +120,3 @@ flutter build apk --release
 
 ```
 
-```
