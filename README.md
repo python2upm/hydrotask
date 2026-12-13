@@ -114,9 +114,9 @@ flutter build apk --release
 | 1 | **Qistyn Nur Aneesa Mohd Zamri** | 229922@student.upm.edu.my | Project Leader | 
 | 2 | **Chong Yu Ming** | 228714@student.upm.edu.my | UI/UX Designer |
 | 3 | **Shawn Song-Yang Hee** | 227845@student.upm.edu.my | Frontend Developer | www.linkedin.com/in/shawnhee
-| 4 | **Poh Kok Hao** | 229099@student.upm.edu.my | Data / Backend Developer |
-| 5 | **Tye Zi Li** | 231373@student.upm.edu.my | Mobile Integration / Testing Developer |
-| 6 | **Lim Ye Xuan** | 230847@student.upm.edu.my | Business / Quality Coordinator |
+| 4 | **Poh Kok Hao** | 229099@student.upm.edu.my | Data / Backend Developer | www.linkedin.com/in/jason-poh-kok-hao-a31b17331 |
+| 5 | **Tye Zi Li** | 231373@student.upm.edu.my | Mobile Integration / Testing Developer | www.linkedin.com/in/zi-li-tye-9a68b7445 |
+| 6 | **Lim Ye Xuan** | 230847@student.upm.edu.my | Business / Quality Coordinator | www.linkedin.com/in/ye-xuan-lim-6a2ba6352 |
 
 
 
