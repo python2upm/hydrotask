@@ -110,7 +110,7 @@ flutter build apk --release
 ## 👥 Project Team (Group 2)
 
 | No. | Name | Matric / Email | Role | LinkedIn
-| --- | --- | --- | --- |
+| --- | --- | --- | --- | --- |
 | 1 | **Qistyn Nur Aneesa Mohd Zamri** | 229922@student.upm.edu.my | Project Leader | 
 | 2 | **Chong Yu Ming** | 228714@student.upm.edu.my | UI/UX Designer |
 | 3 | **Shawn Song-Yang Hee** | 227845@student.upm.edu.my | Frontend Developer | linkedin.com/in/shawnhee
