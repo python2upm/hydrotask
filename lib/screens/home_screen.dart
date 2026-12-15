@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'history_tab.dart';
+import 'settings_tab.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,7 +15,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
   // Hydration default state
-  final int _dailyGoalMl = 2000;
+  int _dailyGoalMl = 2000;
   int _currentIntakeMl = 0;
 
   // Store logged drink entries
@@ -95,7 +96,20 @@ class _HomeScreenState extends State<HomeScreen> {
           dailyGoalMl: _dailyGoalMl,
         );
       case 2:
-        return const Center(child: Text('Settings'));
+        return SettingsTab(
+          dailyGoalMl: _dailyGoalMl,
+          onGoalChanged: (newGoal) {
+            setState(() {
+              _dailyGoalMl = newGoal;
+            });
+          },
+          onResetTodayLogs: () {
+            setState(() {
+              _currentIntakeMl = 0;
+              _todayLogs.clear();
+            });
+          },
+        );
       default:
         return const SizedBox.shrink();
     }
