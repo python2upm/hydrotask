@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'history_tab.dart';
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -88,7 +90,10 @@ class _HomeScreenState extends State<HomeScreen> {
       case 0:
         return _buildTodayTab();
       case 1:
-        return const Center(child: Text('History'));
+        return HistoryTab(
+          todayIntakeMl: _currentIntakeMl,
+          dailyGoalMl: _dailyGoalMl,
+        );
       case 2:
         return const Center(child: Text('Settings'));
       default:
