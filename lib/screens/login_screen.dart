@@ -32,6 +32,53 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  //Submit button logic for create account and login: validates user input and navigates to HomeScreen when valid
+  void _handleSubmit() {
+    //trim: dont include spaces
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+
+    //ensure username not empty
+    if (username.isEmpty) {
+      setState(() {
+        _errorMessage = 'Please enter a username.';
+      });
+      return;
+    }
+
+    //ensure at least 6 char for password
+    if (password.length < 6) {
+      setState(() {
+        _errorMessage = 'Password must be at least 6 characters.';
+      });
+      return;
+    }
+
+    //validate registered hydration goal must be between 500 and 10000ml (For create account only)
+    if (_isRegisterMode) {
+      //Convert to int, null if empty or invalid char
+      final goal = int.tryParse(_goalController.text.trim());
+      if (goal == null || goal < 500 || goal > 10000) {
+        setState(() {
+          _errorMessage = 'Daily goal must be between 500 and 10,000 ml.';
+        });
+        return;
+      }
+    }
+
+    //clear error and go to home screen if success
+    setState(() {
+      _errorMessage = '';
+    });
+
+    //Login screen to home screen. Replace login screen with homescreen so that it wont go back to login form
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const HomeScreen()),
+    );
+  }
+
+  //UI
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -183,9 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   SizedBox(
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: () {
-                        // Validation and Navigation (to be listed)
-                      },
+                      onPressed: _handleSubmit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF0A58F6),
                         foregroundColor: Colors.white,
