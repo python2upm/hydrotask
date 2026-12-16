@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'today_tab.dart';
 import '../state/hydro_state.dart';
 import '../widgets/add_water_sheet.dart';
 import '../widgets/undo_toast.dart';
@@ -14,7 +15,7 @@ class AppShell extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
 
     final pages = [
-      const _PlaceholderTab(title: 'Today ([FE-06])'),
+      const TodayTab(),
       const _PlaceholderTab(title: 'Insights ([FE-07])'),
       const _PlaceholderTab(title: 'Reminders ([FE-08])'),
       const _PlaceholderTab(title: 'You ([FE-09])'),

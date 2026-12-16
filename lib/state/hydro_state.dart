@@ -205,4 +205,45 @@ class HydroState extends ChangeNotifier {
     );
     notifyListeners();
   }
+
+  void updateDrink(DrinkEntry entry, int newMl, DateTime newTimestamp) {
+    if (newMl <= 0) return;
+    final wasBelowGoal = todayTotalMl < effectiveGoalMl;
+    entry.ml = newMl;
+    entry.timestamp = newTimestamp;
+    todayEntries.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+    if (todayTotalMl >= effectiveGoalMl) {
+      if (wasBelowGoal) todayGoalReachedAt ??= TimeOfDay.now();
+    } else {
+      todayGoalReachedAt = null;
+    }
+    showToast('Updated entry to ${formatVolume(newMl)}');
+    notifyListeners();
+  }
+
+  void unlockPlus() {
+    isPlusUnlocked = true;
+    showToast('HydroTrack+ unlocked!');
+    notifyListeners();
+  }
+
+  void setSmartGoal({
+    required bool exercise,
+    required int minutes,
+    required bool hotWeather,
+  }) {
+    exerciseEnabled = exercise;
+    exerciseMinutes = minutes.clamp(10, 300);
+    hotWeatherEnabled = hotWeather;
+    if (todayTotalMl < effectiveGoalMl) {
+      todayGoalReachedAt = null;
+    }
+    showToast('Smart Goal updated (${formatVolume(effectiveGoalMl)})');
+    notifyListeners();
+  }
+
+  void markCelebrationShown() {
+    celebrationShownToday = true;
+  }
 }
