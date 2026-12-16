@@ -1,13 +1,29 @@
 import 'dart:math' as math;
 
-import 'insights_tab.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/hydro_state.dart';
 
 enum InsightsRange { week, month }
+
+class _ChartBucket {
+  final String label;
+  final String headerTitle;
+  final int totalMl;
+  final int goalMl;
+  final bool metGoal;
+  final String statusBadge;
+
+  const _ChartBucket({
+    required this.label,
+    required this.headerTitle,
+    required this.totalMl,
+    required this.goalMl,
+    required this.metGoal,
+    required this.statusBadge,
+  });
+}
 
 class InsightsTab extends StatefulWidget {
   const InsightsTab({super.key});
@@ -22,6 +38,19 @@ class _InsightsTabState extends State<InsightsTab> {
 
   String _shortDay(DateTime dt) {
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return names[dt.weekday - 1];
+  }
+
+  String _fullDay(DateTime dt) {
+    const names = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
     return names[dt.weekday - 1];
   }
 
@@ -48,27 +77,92 @@ class _InsightsTabState extends State<InsightsTab> {
     final state = context.watch<HydroState>();
     final primary = Theme.of(context).colorScheme.primary;
     final allDays = state.full30DaySeries;
-    final data = _range == InsightsRange.week
-        ? allDays.sublist(math.max(0, allDays.length - 7))
-        : allDays;
+    final isWeek = _range == InsightsRange.week;
 
-    // Default selection to the most recent day (Today)
+    // Active daily series for summary stats (7 days for Week, 28 days for Month)
+    final dailySeries = isWeek
+        ? allDays.sublist(math.max(0, allDays.length - 7))
+        : allDays.sublist(math.max(0, allDays.length - 28));
+
+    // Build chart buckets: 7 daily bars for Week, 4 weekly bars (W1..W4) for Month
+    final List<_ChartBucket> buckets;
+    if (isWeek) {
+      buckets = List.generate(dailySeries.length, (i) {
+        final d = dailySeries[i];
+        final isToday = i == dailySeries.length - 1;
+        final met = d.totalMl >= d.goalMl;
+        final pct = d.goalMl == 0 ? 0 : ((d.totalMl / d.goalMl) * 100).round();
+        return _ChartBucket(
+          label: _shortDay(d.date),
+          headerTitle: isToday
+              ? 'Today · ${_shortDate(d.date)}'
+              : '${_shortDay(d.date)} · ${_shortDate(d.date)}',
+          totalMl: d.totalMl,
+          goalMl: d.goalMl,
+          metGoal: met,
+          statusBadge: met
+              ? (d.goalReachedAt != null
+                    ? 'Met at ${d.goalReachedAt!.format(context)}'
+                    : 'Goal met')
+              : '$pct% of goal',
+        );
+      });
+    } else {
+      buckets = List.generate(4, (wIndex) {
+        final start = wIndex * 7;
+        final end = math.min(start + 7, dailySeries.length);
+        final slice = start < dailySeries.length
+            ? dailySeries.sublist(start, end)
+            : <DayHistory>[];
+
+        final avgTotalMl = slice.isEmpty
+            ? 0
+            : (slice.fold<int>(0, (s, d) => s + d.totalMl) / slice.length)
+                  .round();
+        final avgGoalMl = slice.isEmpty
+            ? state.effectiveGoalMl
+            : (slice.fold<int>(0, (s, d) => s + d.goalMl) / slice.length)
+                  .round();
+        final metDays = slice.where((d) => d.totalMl >= d.goalMl).length;
+        final rangeText = slice.isNotEmpty
+            ? '${_shortDate(slice.first.date)} – ${_shortDate(slice.last.date)}'
+            : '';
+
+        return _ChartBucket(
+          label: 'W${wIndex + 1}',
+          headerTitle: 'Week ${wIndex + 1} · $rangeText (Daily avg)',
+          totalMl: avgTotalMl,
+          goalMl: avgGoalMl,
+          metGoal: avgTotalMl >= avgGoalMl,
+          statusBadge: '$metDays / ${slice.length} days met',
+        );
+      });
+    }
+
+    // Default selection to the most recent bar (Today or W4)
     final activeIndex =
-        (_selectedIndex != null && _selectedIndex! < data.length)
+        (_selectedIndex != null && _selectedIndex! < buckets.length)
         ? _selectedIndex!
-        : data.length - 1;
-    final selectedDay = data[activeIndex];
+        : buckets.length - 1;
+    final selectedBucket = buckets[activeIndex];
 
     // Summary Metrics
-    final totalMl = data.fold<int>(0, (s, d) => s + d.totalMl);
-    final avgMl = data.isEmpty ? 0 : (totalMl / data.length).round();
-    final daysGoalMet = data.where((d) => d.totalMl >= d.goalMl).length;
-    final bestDay = data.reduce((a, b) => a.totalMl >= b.totalMl ? a : b);
+    final totalMl = dailySeries.fold<int>(0, (s, d) => s + d.totalMl);
+    final avgMl = dailySeries.isEmpty
+        ? 0
+        : (totalMl / dailySeries.length).round();
+    final daysGoalMet = dailySeries.where((d) => d.totalMl >= d.goalMl).length;
+    final bestDay = dailySeries.reduce(
+      (a, b) => a.totalMl >= b.totalMl ? a : b,
+    );
+    final bestDayValue = bestDay.totalMl > 0
+        ? (isWeek ? _fullDay(bestDay.date) : _shortDate(bestDay.date))
+        : '—';
 
-    // Chart Y-axis ceiling (at least 1.2x goal or max bar)
-    final maxBarMl = data.fold<int>(
+    // Chart Y-axis ceiling
+    final maxBarMl = buckets.fold<int>(
       state.effectiveGoalMl,
-      (prev, d) => math.max(prev, math.max(d.totalMl, d.goalMl)),
+      (prev, b) => math.max(prev, math.max(b.totalMl, b.goalMl)),
     );
     final chartMaxMl = (maxBarMl * 1.15).ceil();
 
@@ -96,7 +190,7 @@ class _InsightsTabState extends State<InsightsTab> {
                   children: [
                     _RangePill(
                       label: 'Week',
-                      selected: _range == InsightsRange.week,
+                      selected: isWeek,
                       onTap: () => setState(() {
                         _range = InsightsRange.week;
                         _selectedIndex = null;
@@ -104,7 +198,7 @@ class _InsightsTabState extends State<InsightsTab> {
                     ),
                     _RangePill(
                       label: 'Month',
-                      selected: _range == InsightsRange.month,
+                      selected: !isWeek,
                       onTap: () => setState(() {
                         _range = InsightsRange.month;
                         _selectedIndex = null;
@@ -118,7 +212,7 @@ class _InsightsTabState extends State<InsightsTab> {
 
           const SizedBox(height: 16),
 
-          // Selected Day Detail Banner
+          // Selected Day / Week Detail Banner
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -133,9 +227,7 @@ class _InsightsTabState extends State<InsightsTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        activeIndex == data.length - 1
-                            ? 'Today · ${_shortDate(selectedDay.date)}'
-                            : '${_shortDay(selectedDay.date)} · ${_shortDate(selectedDay.date)}',
+                        selectedBucket.headerTitle,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -149,7 +241,7 @@ class _InsightsTabState extends State<InsightsTab> {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            state.formatVolume(selectedDay.totalMl),
+                            state.formatVolume(selectedBucket.totalMl),
                             style: const TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.w800,
@@ -157,7 +249,7 @@ class _InsightsTabState extends State<InsightsTab> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '/ ${state.formatVolume(selectedDay.goalMl)}',
+                            '/ ${state.formatVolume(selectedBucket.goalMl)}',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
@@ -177,22 +269,18 @@ class _InsightsTabState extends State<InsightsTab> {
                   ),
                   decoration: BoxDecoration(
                     color:
-                        (selectedDay.totalMl >= selectedDay.goalMl
+                        (selectedBucket.metGoal
                                 ? const Color(0xFF10B981)
                                 : const Color(0xFFF59E0B))
                             .withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    selectedDay.totalMl >= selectedDay.goalMl
-                        ? (selectedDay.goalReachedAt != null
-                              ? 'Met at ${selectedDay.goalReachedAt!.format(context)}'
-                              : 'Goal met')
-                        : '${((selectedDay.totalMl / selectedDay.goalMl) * 100).round()}% of goal',
+                    selectedBucket.statusBadge,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: selectedDay.totalMl >= selectedDay.goalMl
+                      color: selectedBucket.metGoal
                           ? const Color(0xFF10B981)
                           : const Color(0xFFD97706),
                     ),
@@ -219,9 +307,7 @@ class _InsightsTabState extends State<InsightsTab> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _range == InsightsRange.week
-                          ? 'Last 7 days'
-                          : 'Last 30 days',
+                      isWeek ? 'Last 7 days' : 'Last 4 weeks',
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
@@ -280,10 +366,9 @@ class _InsightsTabState extends State<InsightsTab> {
                           // Interactive Bars
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
-                            children: List.generate(data.length, (i) {
-                              final item = data[i];
+                            children: List.generate(buckets.length, (i) {
+                              final item = buckets[i];
                               final isSelected = i == activeIndex;
-                              final met = item.totalMl >= item.goalMl;
                               final barHeight =
                                   (chartHeight *
                                           (item.totalMl / chartMaxMl).clamp(
@@ -307,15 +392,12 @@ class _InsightsTabState extends State<InsightsTab> {
                                         curve: Curves.easeOutCubic,
                                         height: barHeight,
                                         margin: EdgeInsets.symmetric(
-                                          horizontal:
-                                              _range == InsightsRange.week
-                                              ? 6
-                                              : 1.5,
+                                          horizontal: isWeek ? 6 : 14,
                                         ),
                                         decoration: BoxDecoration(
                                           color: isSelected
                                               ? primary
-                                              : (met
+                                              : (item.metGoal
                                                     ? const Color(
                                                         0xFF10B981,
                                                       ).withValues(alpha: 0.75)
@@ -323,37 +405,28 @@ class _InsightsTabState extends State<InsightsTab> {
                                                         alpha: 0.28,
                                                       )),
                                           borderRadius: BorderRadius.circular(
-                                            6,
+                                            8,
                                           ),
                                         ),
                                       ),
                                       const SizedBox(height: 8),
                                       SizedBox(
                                         height: 18,
-                                        child:
-                                            _range == InsightsRange.week ||
-                                                i % 5 == 0 ||
-                                                i == data.length - 1
-                                            ? Text(
-                                                _range == InsightsRange.week
-                                                    ? _shortDay(item.date)
-                                                    : '${item.date.day}',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.w800
-                                                      : FontWeight.w500,
-                                                  color: isSelected
-                                                      ? primary
-                                                      : Theme.of(context)
-                                                            .colorScheme
-                                                            .onSurface
-                                                            .withValues(
-                                                              alpha: 0.55,
-                                                            ),
-                                                ),
-                                              )
-                                            : const SizedBox.shrink(),
+                                        child: Text(
+                                          item.label,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: isSelected
+                                                ? primary
+                                                : Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurface
+                                                      .withValues(alpha: 0.6),
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -369,7 +442,9 @@ class _InsightsTabState extends State<InsightsTab> {
                 const SizedBox(height: 6),
                 Center(
                   child: Text(
-                    'Tap any bar to inspect daily intake & goal timestamp',
+                    isWeek
+                        ? 'Tap any bar to inspect daily intake & goal timestamp'
+                        : 'Tap any week (W1–W4) to inspect weekly average',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: Theme.of(context).colorScheme.onSurface
@@ -397,7 +472,7 @@ class _InsightsTabState extends State<InsightsTab> {
               Expanded(
                 child: _StatCard(
                   label: 'Days goal met',
-                  value: '$daysGoalMet / ${data.length}',
+                  value: '$daysGoalMet / ${dailySeries.length}',
                   icon: Icons.check_circle_outline_rounded,
                 ),
               ),
@@ -405,7 +480,7 @@ class _InsightsTabState extends State<InsightsTab> {
               Expanded(
                 child: _StatCard(
                   label: 'Best day',
-                  value: state.formatVolume(bestDay.totalMl),
+                  value: bestDayValue,
                   icon: Icons.emoji_events_outlined,
                 ),
               ),
@@ -483,6 +558,8 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),

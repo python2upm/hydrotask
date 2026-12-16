@@ -48,8 +48,8 @@ class HydroState extends ChangeNotifier {
 
   // Auth & Profile
   bool isAuthenticated = false;
-  String displayName = 'Alex Rivera';
-  String username = 'alexrivera';
+  String displayName = 'Shawn';
+  String username = 'shawnhee';
 
   // Preferences
   WaterUnit unit = WaterUnit.ml;

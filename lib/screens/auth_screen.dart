@@ -15,7 +15,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _obscurePassword = true;
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController(text: 'alex.rivera@example.com');
+  final _emailCtrl = TextEditingController(text: 'shawnhee@example.com');
   final _passwordCtrl = TextEditingController(text: '••••••••');
 
   @override
