@@ -317,4 +317,141 @@ class HydroState extends ChangeNotifier {
   void markCelebrationShown() {
     celebrationShownToday = true;
   }
+
+  // --- Reminders Actions & Helpers ---
+  void setNotificationPermission(bool granted) {
+    notificationPermissionGranted = granted;
+    notifyListeners();
+  }
+
+  void setReminderMode(ReminderMode mode) {
+    reminderMode = mode;
+    notifyListeners();
+  }
+
+  void setIntervalHours(int hours) {
+    intervalHours = hours.clamp(1, 6);
+    showToast('Reminder interval set to every ${intervalHours}h');
+    notifyListeners();
+  }
+
+  void toggleCustomReminder(String id, bool enabled) {
+    final idx = customTimes.indexWhere((r) => r.id == id);
+    if (idx != -1) {
+      customTimes[idx].enabled = enabled;
+      notifyListeners();
+    }
+  }
+
+  void addCustomReminder(TimeOfDay time) {
+    customTimes.add(
+      CustomReminderTime(
+        id: 'r_${DateTime.now().microsecondsSinceEpoch}',
+        time: time,
+        enabled: true,
+      ),
+    );
+    customTimes.sort(
+      (a, b) =>
+          (a.time.hour * 60 + a.time.minute) -
+          (b.time.hour * 60 + b.time.minute),
+    );
+    showToast('Added reminder');
+    notifyListeners();
+  }
+
+  void updateCustomReminderTime(String id, TimeOfDay newTime) {
+    final idx = customTimes.indexWhere((r) => r.id == id);
+    if (idx != -1) {
+      customTimes[idx].time = newTime;
+      customTimes.sort(
+        (a, b) =>
+            (a.time.hour * 60 + a.time.minute) -
+            (b.time.hour * 60 + b.time.minute),
+      );
+      showToast('Updated reminder time');
+      notifyListeners();
+    }
+  }
+
+  void deleteCustomReminderWithUndo(CustomReminderTime item) {
+    final idx = customTimes.indexOf(item);
+    if (idx == -1) return;
+    customTimes.removeAt(idx);
+    showToast(
+      'Removed reminder',
+      onUndo: () {
+        customTimes.insert(idx.clamp(0, customTimes.length), item);
+        notifyListeners();
+      },
+    );
+    notifyListeners();
+  }
+
+  void setActiveHours(TimeOfDay start, TimeOfDay end) {
+    activeStart = start;
+    activeEnd = end;
+    showToast('Active hours updated');
+    notifyListeners();
+  }
+
+  void setReminderSwitches({bool? checkIn, bool? vibeOnly, bool? pauseGoal}) {
+    if (checkIn != null) dailyCheckIn = checkIn;
+    if (vibeOnly != null) vibrationOnly = vibeOnly;
+    if (pauseGoal != null) pauseAtGoal = pauseGoal;
+    notifyListeners();
+  }
+
+  /// Returns next scheduled TimeOfDay and human countdown label
+  ({TimeOfDay? nextTime, String statusLabel}) get nextReminderSummary {
+    if (pauseAtGoal && todayTotalMl >= effectiveGoalMl) {
+      return (nextTime: null, statusLabel: 'Paused · Daily goal reached');
+    }
+
+    final now = TimeOfDay.now();
+    final nowMins = now.hour * 60 + now.minute;
+    final startMins = activeStart.hour * 60 + activeStart.minute;
+    final endMins = activeEnd.hour * 60 + activeEnd.minute;
+
+    int? nextMins;
+
+    if (reminderMode == ReminderMode.interval) {
+      final step = intervalHours * 60;
+      for (int m = startMins; m <= endMins; m += step) {
+        if (m > nowMins) {
+          nextMins = m;
+          break;
+        }
+      }
+      nextMins ??= startMins + 24 * 60; // Tomorrow morning
+    } else {
+      final activeList = customTimes.where((c) => c.enabled).toList()
+        ..sort(
+          (a, b) =>
+              (a.time.hour * 60 + a.time.minute) -
+              (b.time.hour * 60 + b.time.minute),
+        );
+      if (activeList.isEmpty) {
+        return (nextTime: null, statusLabel: 'No active custom times');
+      }
+      for (final item in activeList) {
+        final m = item.time.hour * 60 + item.time.minute;
+        if (m > nowMins) {
+          nextMins = m;
+          break;
+        }
+      }
+      nextMins ??=
+          (activeList.first.time.hour * 60 + activeList.first.time.minute) +
+          24 * 60;
+    }
+
+    final diff = nextMins - nowMins;
+    final hrs = diff ~/ 60;
+    final mins = diff % 60;
+    final normMins = nextMins % (24 * 60);
+    final nextTod = TimeOfDay(hour: normMins ~/ 60, minute: normMins % 60);
+    final inText = hrs > 0 ? 'in ${hrs}h ${mins}m' : 'in ${mins}m';
+    return (nextTime: nextTod, statusLabel: inText);
+  }
 }

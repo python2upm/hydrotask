@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:hydrotrack/screens/insights_tab.dart';
 import 'package:provider/provider.dart';
 
+import '../services/notification_service.dart';
+import 'reminders_tab.dart';
 import 'today_tab.dart';
 import '../state/hydro_state.dart';
 import '../widgets/add_water_sheet.dart';
@@ -18,9 +20,21 @@ class AppShell extends StatelessWidget {
     final pages = [
       const TodayTab(),
       const InsightsTab(),
-      const _PlaceholderTab(title: 'Reminders ([FE-08])'),
+      const RemindersTab(),
       const _PlaceholderTab(title: 'You ([FE-09])'),
     ];
+
+    NotificationService.instance.onNotificationAction = (actionId) {
+      if (actionId == 'add_250') {
+        state.addDrink(250);
+      } else if (actionId == 'add_500') {
+        state.addDrink(500);
+      } else if (actionId == 'custom_drink') {
+        showAddWaterSheet(context);
+      } else if (actionId == 'set_goal') {
+        state.setTab(3);
+      }
+    };
 
     return Stack(
       children: [
