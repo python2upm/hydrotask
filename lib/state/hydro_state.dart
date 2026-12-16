@@ -1,0 +1,511 @@
+import 'package:flutter/material.dart';
+
+enum WaterUnit { ml, oz }
+
+enum AppThemeSetting { auto, light, dark }
+
+enum ReminderMode { interval, customTimes }
+
+class DrinkEntry {
+  final String id;
+  int ml;
+  DateTime timestamp;
+
+  DrinkEntry({required this.id, required this.ml, required this.timestamp});
+}
+
+class CustomReminderTime {
+  final String id;
+  TimeOfDay time;
+  bool enabled;
+
+  CustomReminderTime({
+    required this.id,
+    required this.time,
+    this.enabled = true,
+  });
+}
+
+class DayHistory {
+  final DateTime date;
+  final int totalMl;
+  final int goalMl;
+  final TimeOfDay? goalReachedAt;
+
+  DayHistory({
+    required this.date,
+    required this.totalMl,
+    required this.goalMl,
+    this.goalReachedAt,
+  });
+}
+
+class HydroState extends ChangeNotifier {
+  static const double mlPerOz = 29.5735;
+
+  // Navigation
+  int currentTabIndex = 0; // 0: Today, 1: Insights, 2: Reminders, 3: You
+
+  // Auth & Profile
+  bool isAuthenticated = false;
+  String displayName = 'Shawn';
+  String username = 'shawnhee';
+
+  // Preferences
+  WaterUnit unit = WaterUnit.ml;
+  AppThemeSetting themeSetting = AppThemeSetting.auto;
+
+  // Goals & Smart Goal (HydroTrack+)
+  int baseGoalMl = 2500;
+  bool isPlusUnlocked = false;
+  bool exerciseEnabled = false;
+  int exerciseMinutes = 30;
+  bool hotWeatherEnabled = false;
+
+  // Today's Intake & Streaks
+  final List<DrinkEntry> todayEntries = [];
+  TimeOfDay? todayGoalReachedAt;
+  bool celebrationShownToday = false;
+  int currentStreak = 4;
+  int longestStreak = 12;
+
+  // History
+  final List<DayHistory> history = [];
+
+  HydroState() {
+    _seedInitialHistory();
+  }
+
+  void _seedInitialHistory() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Seed past 29 days (oldest to yesterday) so both Week (7d) and Month (30d) charts work
+    const sampleVolumes = [
+      2100,
+      2600,
+      1800,
+      2550,
+      2900,
+      2400,
+      1500,
+      2650,
+      2750,
+      2200,
+      2500,
+      3100,
+      1950,
+      2550,
+      2800,
+      2450,
+      1700,
+      2600,
+      2950,
+      2500,
+      2300,
+      2700,
+      1600,
+      2550,
+      2850,
+      2600,
+      2150,
+      2750,
+      2400,
+    ];
+    for (int i = 0; i < sampleVolumes.length; i++) {
+      final daysAgo = sampleVolumes.length - i;
+      final date = today.subtract(Duration(days: daysAgo));
+      final ml = sampleVolumes[i];
+      final met = ml >= 2500;
+      history.add(
+        DayHistory(
+          date: date,
+          totalMl: ml,
+          goalMl: 2500,
+          goalReachedAt: met
+              ? TimeOfDay(hour: 16 + (i % 5), minute: (i * 13) % 60)
+              : null,
+        ),
+      );
+    }
+  }
+
+  // Reminders
+  bool notificationPermissionGranted = false;
+  ReminderMode reminderMode = ReminderMode.interval;
+  int intervalHours = 2;
+  final List<CustomReminderTime> customTimes = [
+    CustomReminderTime(id: 'r1', time: const TimeOfDay(hour: 9, minute: 0)),
+    CustomReminderTime(id: 'r2', time: const TimeOfDay(hour: 12, minute: 30)),
+    CustomReminderTime(id: 'r3', time: const TimeOfDay(hour: 16, minute: 0)),
+    CustomReminderTime(id: 'r4', time: const TimeOfDay(hour: 19, minute: 30)),
+  ];
+  TimeOfDay activeStart = const TimeOfDay(hour: 8, minute: 0);
+  TimeOfDay activeEnd = const TimeOfDay(hour: 22, minute: 0);
+  bool dailyCheckIn = true;
+  bool vibrationOnly = false;
+  bool pauseAtGoal = true;
+
+  // Toast / Undo state
+  String? toastMessage;
+  VoidCallback? toastUndoCallback;
+  int toastRevision = 0;
+
+  // Computed Getters
+  List<DayHistory> get full30DaySeries {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      ...history,
+      DayHistory(
+        date: today,
+        totalMl: todayTotalMl,
+        goalMl: effectiveGoalMl,
+        goalReachedAt: todayGoalReachedAt,
+      ),
+    ];
+  }
+
+  int get effectiveGoalMl {
+    int bonus = 0;
+    if (isPlusUnlocked) {
+      if (exerciseEnabled) bonus += ((exerciseMinutes / 30) * 350).round();
+      if (hotWeatherEnabled) bonus += 500;
+    }
+    return (baseGoalMl + bonus).clamp(500, 10000);
+  }
+
+  int get todayTotalMl => todayEntries.fold(0, (sum, e) => sum + e.ml);
+
+  double get completionRatio => effectiveGoalMl == 0
+      ? 0
+      : (todayTotalMl / effectiveGoalMl).clamp(0.0, 2.0);
+
+  ThemeMode get themeMode {
+    switch (themeSetting) {
+      case AppThemeSetting.light:
+        return ThemeMode.light;
+      case AppThemeSetting.dark:
+        return ThemeMode.dark;
+      case AppThemeSetting.auto:
+        return ThemeMode.system;
+    }
+  }
+
+  // Unit Helpers
+  String formatVolume(int ml, {bool includeUnit = true}) {
+    if (unit == WaterUnit.ml) {
+      return includeUnit ? '$ml ml' : '$ml';
+    } else {
+      final oz = (ml / mlPerOz).round();
+      return includeUnit ? '$oz oz' : '$oz';
+    }
+  }
+
+  int toMl(double inputValue) {
+    if (unit == WaterUnit.ml) return inputValue.round();
+    return (inputValue * mlPerOz).round();
+  }
+
+  int fromMlForInput(int ml) {
+    if (unit == WaterUnit.ml) return ml;
+    return (ml / mlPerOz).round();
+  }
+
+  // Actions
+  void setTab(int index) {
+    currentTabIndex = index;
+    notifyListeners();
+  }
+
+  void setUnit(WaterUnit newUnit) {
+    unit = newUnit;
+    notifyListeners();
+  }
+
+  void setTheme(AppThemeSetting setting) {
+    themeSetting = setting;
+    notifyListeners();
+  }
+
+  void showToast(String message, {VoidCallback? onUndo}) {
+    toastMessage = message;
+    toastUndoCallback = onUndo;
+    toastRevision++;
+    notifyListeners();
+  }
+
+  void clearToast() {
+    toastMessage = null;
+    toastUndoCallback = null;
+    notifyListeners();
+  }
+
+  void addDrink(int ml, {DateTime? at}) {
+    if (ml <= 0) return;
+    final wasBelowGoal = todayTotalMl < effectiveGoalMl;
+    final entry = DrinkEntry(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      ml: ml,
+      timestamp: at ?? DateTime.now(),
+    );
+    todayEntries.insert(0, entry);
+
+    if (wasBelowGoal && todayTotalMl >= effectiveGoalMl) {
+      todayGoalReachedAt ??= TimeOfDay.now();
+    }
+    showToast('Added ${formatVolume(ml)}');
+    notifyListeners();
+  }
+
+  void deleteDrinkWithUndo(DrinkEntry entry) {
+    final index = todayEntries.indexOf(entry);
+    if (index == -1) return;
+    todayEntries.removeAt(index);
+    if (todayTotalMl < effectiveGoalMl) {
+      todayGoalReachedAt = null;
+    }
+    showToast(
+      'Removed ${formatVolume(entry.ml)}',
+      onUndo: () {
+        todayEntries.insert(index.clamp(0, todayEntries.length), entry);
+        if (todayTotalMl >= effectiveGoalMl) {
+          todayGoalReachedAt ??= TimeOfDay.now();
+        }
+        notifyListeners();
+      },
+    );
+    notifyListeners();
+  }
+
+  void updateDrink(DrinkEntry entry, int newMl, DateTime newTimestamp) {
+    if (newMl <= 0) return;
+    final wasBelowGoal = todayTotalMl < effectiveGoalMl;
+    entry.ml = newMl;
+    entry.timestamp = newTimestamp;
+    todayEntries.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+    if (todayTotalMl >= effectiveGoalMl) {
+      if (wasBelowGoal) todayGoalReachedAt ??= TimeOfDay.now();
+    } else {
+      todayGoalReachedAt = null;
+    }
+    showToast('Updated entry to ${formatVolume(newMl)}');
+    notifyListeners();
+  }
+
+  void unlockPlus() {
+    isPlusUnlocked = true;
+    showToast('HydroTrack+ unlocked!');
+    notifyListeners();
+  }
+
+  void setSmartGoal({
+    required bool exercise,
+    required int minutes,
+    required bool hotWeather,
+  }) {
+    exerciseEnabled = exercise;
+    exerciseMinutes = minutes.clamp(10, 300);
+    hotWeatherEnabled = hotWeather;
+    if (todayTotalMl < effectiveGoalMl) {
+      todayGoalReachedAt = null;
+    }
+    showToast('Smart Goal updated (${formatVolume(effectiveGoalMl)})');
+    notifyListeners();
+  }
+
+  void markCelebrationShown() {
+    celebrationShownToday = true;
+  }
+
+  // --- Reminders Actions & Helpers ---
+  void setNotificationPermission(bool granted) {
+    notificationPermissionGranted = granted;
+    notifyListeners();
+  }
+
+  void setReminderMode(ReminderMode mode) {
+    reminderMode = mode;
+    notifyListeners();
+  }
+
+  void setIntervalHours(int hours) {
+    intervalHours = hours.clamp(1, 6);
+    showToast('Reminder interval set to every ${intervalHours}h');
+    notifyListeners();
+  }
+
+  void toggleCustomReminder(String id, bool enabled) {
+    final idx = customTimes.indexWhere((r) => r.id == id);
+    if (idx != -1) {
+      customTimes[idx].enabled = enabled;
+      notifyListeners();
+    }
+  }
+
+  void addCustomReminder(TimeOfDay time) {
+    customTimes.add(
+      CustomReminderTime(
+        id: 'r_${DateTime.now().microsecondsSinceEpoch}',
+        time: time,
+        enabled: true,
+      ),
+    );
+    customTimes.sort(
+      (a, b) =>
+          (a.time.hour * 60 + a.time.minute) -
+          (b.time.hour * 60 + b.time.minute),
+    );
+    showToast('Added reminder');
+    notifyListeners();
+  }
+
+  void updateCustomReminderTime(String id, TimeOfDay newTime) {
+    final idx = customTimes.indexWhere((r) => r.id == id);
+    if (idx != -1) {
+      customTimes[idx].time = newTime;
+      customTimes.sort(
+        (a, b) =>
+            (a.time.hour * 60 + a.time.minute) -
+            (b.time.hour * 60 + b.time.minute),
+      );
+      showToast('Updated reminder time');
+      notifyListeners();
+    }
+  }
+
+  void deleteCustomReminderWithUndo(CustomReminderTime item) {
+    final idx = customTimes.indexOf(item);
+    if (idx == -1) return;
+    customTimes.removeAt(idx);
+    showToast(
+      'Removed reminder',
+      onUndo: () {
+        customTimes.insert(idx.clamp(0, customTimes.length), item);
+        notifyListeners();
+      },
+    );
+    notifyListeners();
+  }
+
+  void setActiveHours(TimeOfDay start, TimeOfDay end) {
+    activeStart = start;
+    activeEnd = end;
+    showToast('Active hours updated');
+    notifyListeners();
+  }
+
+  void setReminderSwitches({bool? checkIn, bool? vibeOnly, bool? pauseGoal}) {
+    if (checkIn != null) dailyCheckIn = checkIn;
+    if (vibeOnly != null) vibrationOnly = vibeOnly;
+    if (pauseGoal != null) pauseAtGoal = pauseGoal;
+    notifyListeners();
+  }
+
+  /// Returns next scheduled TimeOfDay and human countdown label
+  ({TimeOfDay? nextTime, String statusLabel}) get nextReminderSummary {
+    if (pauseAtGoal && todayTotalMl >= effectiveGoalMl) {
+      return (nextTime: null, statusLabel: 'Paused · Daily goal reached');
+    }
+
+    final now = TimeOfDay.now();
+    final nowMins = now.hour * 60 + now.minute;
+    final startMins = activeStart.hour * 60 + activeStart.minute;
+    final endMins = activeEnd.hour * 60 + activeEnd.minute;
+
+    int? nextMins;
+
+    if (reminderMode == ReminderMode.interval) {
+      final step = intervalHours * 60;
+      for (int m = startMins; m <= endMins; m += step) {
+        if (m > nowMins) {
+          nextMins = m;
+          break;
+        }
+      }
+      nextMins ??= startMins + 24 * 60; // Tomorrow morning
+    } else {
+      final activeList = customTimes.where((c) => c.enabled).toList()
+        ..sort(
+          (a, b) =>
+              (a.time.hour * 60 + a.time.minute) -
+              (b.time.hour * 60 + b.time.minute),
+        );
+      if (activeList.isEmpty) {
+        return (nextTime: null, statusLabel: 'No active custom times');
+      }
+      for (final item in activeList) {
+        final m = item.time.hour * 60 + item.time.minute;
+        if (m > nowMins) {
+          nextMins = m;
+          break;
+        }
+      }
+      nextMins ??=
+          (activeList.first.time.hour * 60 + activeList.first.time.minute) +
+          24 * 60;
+    }
+
+    final diff = nextMins - nowMins;
+    final hrs = diff ~/ 60;
+    final mins = diff % 60;
+    final normMins = nextMins % (24 * 60);
+    final nextTod = TimeOfDay(hour: normMins ~/ 60, minute: normMins % 60);
+    final inText = hrs > 0 ? 'in ${hrs}h ${mins}m' : 'in ${mins}m';
+    return (nextTime: nextTod, statusLabel: inText);
+  }
+
+  // --- You Tab, Goal & Auth Actions ---
+  void setBaseGoalMl(int newGoalMl) {
+    baseGoalMl = newGoalMl.clamp(500, 10000);
+    if (todayTotalMl < effectiveGoalMl) {
+      todayGoalReachedAt = null;
+    } else {
+      todayGoalReachedAt ??= TimeOfDay.now();
+    }
+    showToast('Daily goal updated to ${formatVolume(effectiveGoalMl)}');
+    notifyListeners();
+  }
+
+  void updateProfile({
+    required String newDisplayName,
+    required String newUsername,
+  }) {
+    final trimmedName = newDisplayName.trim();
+    final trimmedUser = newUsername.trim().replaceAll('@', '');
+    if (trimmedName.isNotEmpty) displayName = trimmedName;
+    if (trimmedUser.isNotEmpty) username = trimmedUser;
+    showToast('Profile updated');
+    notifyListeners();
+  }
+
+  void signIn({required String emailOrUsername, String? newDisplayName}) {
+    final cleanHandle = emailOrUsername.trim().split('@').first;
+    if (cleanHandle.isNotEmpty) {
+      username = cleanHandle.toLowerCase();
+      if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
+        displayName = newDisplayName.trim();
+      } else {
+        displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
+      }
+    }
+    isAuthenticated = true;
+    currentTabIndex = 0;
+    showToast('Welcome back, $displayName!');
+    notifyListeners();
+  }
+
+  void signOut() {
+    isAuthenticated = false;
+    notifyListeners();
+  }
+
+  int get totalLifetimeDaysMet {
+    final pastMet = history.where((d) => d.totalMl >= d.goalMl).length;
+    final todayMet = todayTotalMl >= effectiveGoalMl ? 1 : 0;
+    return pastMet + todayMet;
+  }
+
+  int get effectiveCurrentStreak =>
+      todayTotalMl >= effectiveGoalMl ? currentStreak + 1 : currentStreak;
+}
