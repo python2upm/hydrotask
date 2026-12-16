@@ -1,26 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import 'screens/login_screen.dart';
+import 'state/hydro_state.dart';
+import 'theme/app_theme.dart';
+import 'screens/app_shell.dart';
 
 void main() {
-  runApp(const MyApp()); //Start Flutter and render app
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => HydroState(),
+      child: const HydroTrackApp(),
+    ),
+  ); //Start Flutter and render app
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class HydroTrackApp extends StatelessWidget {
+  const HydroTrackApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<HydroState>();
     return MaterialApp(
       title: 'HydroTrack',
-      debugShowCheckedModeBanner: false, //Remove the debug banner
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0A58F6),
-        ), //Set theme color
-        useMaterial3: true,
-      ),
-      home: const LoginScreen(), //LoginScreen is the first screen appear
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: state.themeMode,
+      home: const AppShell(),
     );
   }
 }
