@@ -72,6 +72,63 @@ class HydroState extends ChangeNotifier {
   // History
   final List<DayHistory> history = [];
 
+  HydroState() {
+    _seedInitialHistory();
+  }
+
+  void _seedInitialHistory() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Seed past 29 days (oldest to yesterday) so both Week (7d) and Month (30d) charts work
+    const sampleVolumes = [
+      2100,
+      2600,
+      1800,
+      2550,
+      2900,
+      2400,
+      1500,
+      2650,
+      2750,
+      2200,
+      2500,
+      3100,
+      1950,
+      2550,
+      2800,
+      2450,
+      1700,
+      2600,
+      2950,
+      2500,
+      2300,
+      2700,
+      1600,
+      2550,
+      2850,
+      2600,
+      2150,
+      2750,
+      2400,
+    ];
+    for (int i = 0; i < sampleVolumes.length; i++) {
+      final daysAgo = sampleVolumes.length - i;
+      final date = today.subtract(Duration(days: daysAgo));
+      final ml = sampleVolumes[i];
+      final met = ml >= 2500;
+      history.add(
+        DayHistory(
+          date: date,
+          totalMl: ml,
+          goalMl: 2500,
+          goalReachedAt: met
+              ? TimeOfDay(hour: 16 + (i % 5), minute: (i * 13) % 60)
+              : null,
+        ),
+      );
+    }
+  }
+
   // Reminders
   bool notificationPermissionGranted = false;
   ReminderMode reminderMode = ReminderMode.interval;
@@ -94,6 +151,20 @@ class HydroState extends ChangeNotifier {
   int toastRevision = 0;
 
   // Computed Getters
+  List<DayHistory> get full30DaySeries {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      ...history,
+      DayHistory(
+        date: today,
+        totalMl: todayTotalMl,
+        goalMl: effectiveGoalMl,
+        goalReachedAt: todayGoalReachedAt,
+      ),
+    ];
+  }
+
   int get effectiveGoalMl {
     int bonus = 0;
     if (isPlusUnlocked) {

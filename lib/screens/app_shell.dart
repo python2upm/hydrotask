@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hydrotrack/screens/insights_tab.dart';
 import 'package:provider/provider.dart';
 
 import 'today_tab.dart';
@@ -16,7 +17,7 @@ class AppShell extends StatelessWidget {
 
     final pages = [
       const TodayTab(),
-      const _PlaceholderTab(title: 'Insights ([FE-07])'),
+      const InsightsTab(),
       const _PlaceholderTab(title: 'Reminders ([FE-08])'),
       const _PlaceholderTab(title: 'You ([FE-09])'),
     ];
