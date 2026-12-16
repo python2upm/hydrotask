@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/notification_service.dart';
-import '../state/hydro_state.dart';
+import '../models/hydro_enums.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/wheel_time_picker.dart';
 
 class RemindersTab extends StatelessWidget {
@@ -10,7 +11,7 @@ class RemindersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
     final primary = Theme.of(context).colorScheme.primary;
     final summary = state.nextReminderSummary;
 

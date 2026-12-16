@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/notification_service.dart';
 import 'reminders_tab.dart';
 import 'today_tab.dart';
-import '../state/hydro_state.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/add_water_sheet.dart';
 import '../widgets/undo_toast.dart';
 import 'you_tab.dart';
@@ -15,7 +15,7 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
     final primary = Theme.of(context).colorScheme.primary;
 
     final pages = [
@@ -152,51 +152,6 @@ class _NavItem extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  final String title;
-  const _PlaceholderTab({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Today total: ${state.formatVolume(state.todayTotalMl)} / ${state.formatVolume(state.effectiveGoalMl)}',
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: () => state.setUnit(
-                  state.unit == WaterUnit.ml ? WaterUnit.oz : WaterUnit.ml,
-                ),
-                child: Text('Toggle Unit (${state.unit.name})'),
-              ),
-              OutlinedButton(
-                onPressed: () => state.setTheme(
-                  state.themeSetting == AppThemeSetting.dark
-                      ? AppThemeSetting.light
-                      : AppThemeSetting.dark,
-                ),
-                child: Text('Theme: ${state.themeSetting.name}'),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

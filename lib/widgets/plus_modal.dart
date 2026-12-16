@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/hydro_state.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 
 void showPlusModal(BuildContext context) {
-  final state = context.read<HydroState>();
+  final state = context.read<HydroViewModel>();
   bool draftExercise = state.exerciseEnabled;
   int draftMinutes = state.exerciseMinutes;
   bool draftHotWeather = state.hotWeatherEnabled;

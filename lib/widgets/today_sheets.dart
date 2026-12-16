@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/hydro_state.dart';
+import '../models/drink_entry.dart';
+import '../models/hydro_enums.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 import 'wheel_time_picker.dart';
 
 Future<void> showEditDrinkSheet(BuildContext context, DrinkEntry entry) {
@@ -32,7 +34,7 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
   @override
   void initState() {
     super.initState();
-    final state = context.read<HydroState>();
+    final state = context.read<HydroViewModel>();
     _amountCtrl = TextEditingController(
       text: state.fromMlForInput(widget.entry.ml).toString(),
     );
@@ -47,7 +49,7 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -181,7 +183,7 @@ Future<void> showPlusUpsellSheet(BuildContext context) {
       bool simulatedFirstError = false;
       return StatefulBuilder(
         builder: (context, setState) {
-          final state = context.watch<HydroState>();
+          final state = context.watch<HydroViewModel>();
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
             child: Column(
@@ -285,7 +287,7 @@ class _SmartGoalSheetState extends State<_SmartGoalSheet> {
   @override
   void initState() {
     super.initState();
-    final state = context.read<HydroState>();
+    final state = context.read<HydroViewModel>();
     _exercise = state.exerciseEnabled;
     _minutes = state.exerciseMinutes;
     _hotWeather = state.hotWeatherEnabled;
@@ -293,7 +295,7 @@ class _SmartGoalSheetState extends State<_SmartGoalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
     int previewBonus = 0;
     if (_exercise) previewBonus += ((_minutes / 30) * 350).round();
     if (_hotWeather) previewBonus += 500;

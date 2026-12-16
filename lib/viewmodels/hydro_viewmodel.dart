@@ -1,46 +1,31 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-enum WaterUnit { ml, oz }
+import '../models/custom_reminder_time.dart';
+import '../models/day_history.dart';
+import '../models/drink_entry.dart';
+import '../models/hydro_enums.dart';
 
-enum AppThemeSetting { auto, light, dark }
-
-enum ReminderMode { interval, customTimes }
-
-class DrinkEntry {
-  final String id;
-  int ml;
-  DateTime timestamp;
-
-  DrinkEntry({required this.id, required this.ml, required this.timestamp});
-}
-
-class CustomReminderTime {
-  final String id;
-  TimeOfDay time;
-  bool enabled;
-
-  CustomReminderTime({
-    required this.id,
-    required this.time,
-    this.enabled = true,
-  });
-}
-
-class DayHistory {
-  final DateTime date;
+class InsightBucket {
+  final String label;
+  final String headerTitle;
   final int totalMl;
   final int goalMl;
-  final TimeOfDay? goalReachedAt;
+  final bool metGoal;
+  final String statusBadge;
 
-  DayHistory({
-    required this.date,
+  const InsightBucket({
+    required this.label,
+    required this.headerTitle,
     required this.totalMl,
     required this.goalMl,
-    this.goalReachedAt,
+    required this.metGoal,
+    required this.statusBadge,
   });
 }
 
-class HydroState extends ChangeNotifier {
+class HydroViewModel extends ChangeNotifier {
   static const double mlPerOz = 29.5735;
 
   // Navigation
@@ -72,14 +57,13 @@ class HydroState extends ChangeNotifier {
   // History
   final List<DayHistory> history = [];
 
-  HydroState() {
+  HydroViewModel() {
     _seedInitialHistory();
   }
 
   void _seedInitialHistory() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    // Seed past 29 days (oldest to yesterday) so both Week (7d) and Month (30d) charts work
     const sampleVolumes = [
       2100,
       2600,
@@ -150,7 +134,15 @@ class HydroState extends ChangeNotifier {
   VoidCallback? toastUndoCallback;
   int toastRevision = 0;
 
-  // Computed Getters
+  // --- View-Specific Data Arrangement (MVVM Presentation Getters) ---
+
+  String get userInitials {
+    final parts = displayName.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return 'HT';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
   List<DayHistory> get full30DaySeries {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -165,6 +157,64 @@ class HydroState extends ChangeNotifier {
     ];
   }
 
+  List<DayHistory> get last7DaysSeries {
+    final all = full30DaySeries;
+    return all.sublist(math.max(0, all.length - 7));
+  }
+
+  List<DayHistory> get last28DaysSeries {
+    final all = full30DaySeries;
+    return all.sublist(math.max(0, all.length - 28));
+  }
+
+  List<InsightBucket> get monthlyWeeklyBuckets {
+    final days = last28DaysSeries;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    String fmtDate(DateTime dt) => '${dt.day} ${months[dt.month - 1]}';
+
+    return List.generate(4, (wIndex) {
+      final start = wIndex * 7;
+      final end = math.min(start + 7, days.length);
+      final slice = start < days.length
+          ? days.sublist(start, end)
+          : <DayHistory>[];
+
+      final avgTotalMl = slice.isEmpty
+          ? 0
+          : (slice.fold<int>(0, (s, d) => s + d.totalMl) / slice.length)
+                .round();
+      final avgGoalMl = slice.isEmpty
+          ? effectiveGoalMl
+          : (slice.fold<int>(0, (s, d) => s + d.goalMl) / slice.length).round();
+      final metDays = slice.where((d) => d.totalMl >= d.goalMl).length;
+      final rangeText = slice.isNotEmpty
+          ? '${fmtDate(slice.first.date)} – ${fmtDate(slice.last.date)}'
+          : '';
+
+      return InsightBucket(
+        label: 'W${wIndex + 1}',
+        headerTitle: 'Week ${wIndex + 1} · $rangeText (Daily avg)',
+        totalMl: avgTotalMl,
+        goalMl: avgGoalMl,
+        metGoal: avgTotalMl >= avgGoalMl,
+        statusBadge: '$metDays / ${slice.length} days met',
+      );
+    });
+  }
+
   int get effectiveGoalMl {
     int bonus = 0;
     if (isPlusUnlocked) {
@@ -175,6 +225,8 @@ class HydroState extends ChangeNotifier {
   }
 
   int get todayTotalMl => todayEntries.fold(0, (sum, e) => sum + e.ml);
+
+  int get remainingTodayMl => (effectiveGoalMl - todayTotalMl).clamp(0, 10000);
 
   double get completionRatio => effectiveGoalMl == 0
       ? 0
@@ -402,7 +454,6 @@ class HydroState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Returns next scheduled TimeOfDay and human countdown label
   ({TimeOfDay? nextTime, String statusLabel}) get nextReminderSummary {
     if (pauseAtGoal && todayTotalMl >= effectiveGoalMl) {
       return (nextTime: null, statusLabel: 'Paused · Daily goal reached');
@@ -417,13 +468,27 @@ class HydroState extends ChangeNotifier {
 
     if (reminderMode == ReminderMode.interval) {
       final step = intervalHours * 60;
-      for (int m = startMins; m <= endMins; m += step) {
-        if (m > nowMins) {
-          nextMins = m;
-          break;
+      final candidate = nowMins + step;
+
+      if (endMins >= startMins) {
+        // Standard daytime active window (e.g. 08:00 – 22:00)
+        if (candidate < startMins) {
+          nextMins = startMins;
+        } else if (candidate <= endMins) {
+          nextMins = candidate;
+        } else {
+          // Past today's end window -> schedule at tomorrow's start
+          nextMins = startMins + 24 * 60;
+        }
+      } else {
+        // Overnight active window (e.g. 20:00 – 06:00)
+        final isInsideOvernight = nowMins >= startMins || nowMins <= endMins;
+        if (!isInsideOvernight && candidate < startMins) {
+          nextMins = startMins;
+        } else {
+          nextMins = candidate;
         }
       }
-      nextMins ??= startMins + 24 * 60; // Tomorrow morning
     } else {
       final activeList = customTimes.where((c) => c.enabled).toList()
         ..sort(
