@@ -8,6 +8,7 @@ import 'today_tab.dart';
 import '../state/hydro_state.dart';
 import '../widgets/add_water_sheet.dart';
 import '../widgets/undo_toast.dart';
+import 'you_tab.dart';
 
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
@@ -21,7 +22,7 @@ class AppShell extends StatelessWidget {
       const TodayTab(),
       const InsightsTab(),
       const RemindersTab(),
-      const _PlaceholderTab(title: 'You ([FE-09])'),
+      const YouTab(),
     ];
 
     NotificationService.instance.onNotificationAction = (actionId) {

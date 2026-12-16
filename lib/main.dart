@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'state/hydro_state.dart';
 import 'theme/app_theme.dart';
 import 'screens/app_shell.dart';
+import 'screens/auth_screen.dart';
 
 void main() {
   runApp(
@@ -11,7 +12,7 @@ void main() {
       create: (_) => HydroState(),
       child: const HydroTrackApp(),
     ),
-  ); //Start Flutter and render app
+  );
 }
 
 class HydroTrackApp extends StatelessWidget {
@@ -26,7 +27,7 @@ class HydroTrackApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: state.themeMode,
-      home: const AppShell(),
+      home: state.isAuthenticated ? const AppShell() : const AuthScreen(),
     );
   }
 }

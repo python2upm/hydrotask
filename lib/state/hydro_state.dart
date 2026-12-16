@@ -47,7 +47,7 @@ class HydroState extends ChangeNotifier {
   int currentTabIndex = 0; // 0: Today, 1: Insights, 2: Reminders, 3: You
 
   // Auth & Profile
-  bool isAuthenticated = true;
+  bool isAuthenticated = false;
   String displayName = 'Alex Rivera';
   String username = 'alexrivera';
 
@@ -454,4 +454,58 @@ class HydroState extends ChangeNotifier {
     final inText = hrs > 0 ? 'in ${hrs}h ${mins}m' : 'in ${mins}m';
     return (nextTime: nextTod, statusLabel: inText);
   }
+
+  // --- You Tab, Goal & Auth Actions ---
+  void setBaseGoalMl(int newGoalMl) {
+    baseGoalMl = newGoalMl.clamp(500, 10000);
+    if (todayTotalMl < effectiveGoalMl) {
+      todayGoalReachedAt = null;
+    } else {
+      todayGoalReachedAt ??= TimeOfDay.now();
+    }
+    showToast('Daily goal updated to ${formatVolume(effectiveGoalMl)}');
+    notifyListeners();
+  }
+
+  void updateProfile({
+    required String newDisplayName,
+    required String newUsername,
+  }) {
+    final trimmedName = newDisplayName.trim();
+    final trimmedUser = newUsername.trim().replaceAll('@', '');
+    if (trimmedName.isNotEmpty) displayName = trimmedName;
+    if (trimmedUser.isNotEmpty) username = trimmedUser;
+    showToast('Profile updated');
+    notifyListeners();
+  }
+
+  void signIn({required String emailOrUsername, String? newDisplayName}) {
+    final cleanHandle = emailOrUsername.trim().split('@').first;
+    if (cleanHandle.isNotEmpty) {
+      username = cleanHandle.toLowerCase();
+      if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
+        displayName = newDisplayName.trim();
+      } else {
+        displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
+      }
+    }
+    isAuthenticated = true;
+    currentTabIndex = 0;
+    showToast('Welcome back, $displayName!');
+    notifyListeners();
+  }
+
+  void signOut() {
+    isAuthenticated = false;
+    notifyListeners();
+  }
+
+  int get totalLifetimeDaysMet {
+    final pastMet = history.where((d) => d.totalMl >= d.goalMl).length;
+    final todayMet = todayTotalMl >= effectiveGoalMl ? 1 : 0;
+    return pastMet + todayMet;
+  }
+
+  int get effectiveCurrentStreak =>
+      todayTotalMl >= effectiveGoalMl ? currentStreak + 1 : currentStreak;
 }
