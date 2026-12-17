@@ -1,9 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/hydro_state.dart';
+import '../widgets/badge_ring_item.dart';
+import '../widgets/safety_notice.dart';
+import '../models/hydro_enums.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/plus_modal.dart';
 
 class YouTab extends StatelessWidget {
@@ -11,7 +12,7 @@ class YouTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
     final primary = Theme.of(context).colorScheme.primary;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
@@ -214,7 +215,7 @@ class YouTab extends StatelessWidget {
                 ),
                 if (state.baseGoalMl < 1000 || state.baseGoalMl > 4500) ...[
                   const SizedBox(height: 12),
-                  _SafetyNotice(isLow: state.baseGoalMl < 1000),
+                  SafetyNotice(isLow: state.baseGoalMl < 1000),
                 ],
               ],
             ),
@@ -238,7 +239,7 @@ class YouTab extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: _BadgeRingItem(
+                  child: BadgeRingItem(
                     icon: Icons.local_fire_department_rounded,
                     title: '7-Day Flow',
                     subtitle: '${state.effectiveCurrentStreak}/7 days',
@@ -247,7 +248,7 @@ class YouTab extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: _BadgeRingItem(
+                  child: BadgeRingItem(
                     icon: Icons.wb_sunny_rounded,
                     title: 'Early Sipper',
                     subtitle: '$earlyBirdCount/10 before 6p',
@@ -256,7 +257,7 @@ class YouTab extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: _BadgeRingItem(
+                  child: BadgeRingItem(
                     icon: Icons.workspace_premium_rounded,
                     title: '30-Day Club',
                     subtitle: '${state.totalLifetimeDaysMet}/30 goals',
@@ -418,7 +419,7 @@ class YouTab extends StatelessWidget {
     );
   }
 
-  void _showGoalEditorSheet(BuildContext context, HydroState state) {
+  void _showGoalEditorSheet(BuildContext context, HydroViewModel state) {
     int draftMl = state.baseGoalMl;
     const presetsMl = [1800, 2000, 2500, 3000, 3500];
 
@@ -497,7 +498,7 @@ class YouTab extends StatelessWidget {
 
                   if (isLow || isHigh) ...[
                     const SizedBox(height: 14),
-                    _SafetyNotice(isLow: isLow),
+                    SafetyNotice(isLow: isLow),
                   ],
 
                   const SizedBox(height: 18),
@@ -526,7 +527,7 @@ class YouTab extends StatelessWidget {
     );
   }
 
-  void _showEditProfileSheet(BuildContext context, HydroState state) {
+  void _showEditProfileSheet(BuildContext context, HydroViewModel state) {
     final nameCtrl = TextEditingController(text: state.displayName);
     final userCtrl = TextEditingController(text: state.username);
 
@@ -599,147 +600,4 @@ class YouTab extends StatelessWidget {
       },
     );
   }
-}
-
-class _SafetyNotice extends StatelessWidget {
-  final bool isLow;
-  const _SafetyNotice({required this.isLow});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: Color(0xFFD97706),
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              isLow
-                  ? 'Targets below 1,000 ml (34 oz) may be too low for most adults unless advised by a clinician.'
-                  : 'Targets above 4,500 ml (152 oz) can strain electrolyte balance unless medically supervised.',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BadgeRingItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final double progress;
-  final Color accent;
-
-  const _BadgeRingItem({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.progress,
-    required this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final unlocked = progress >= 1.0;
-    return Column(
-      children: [
-        SizedBox(
-          width: 62,
-          height: 62,
-          child: CustomPaint(
-            painter: _RingPainter(
-              progress: progress,
-              color: accent,
-              trackColor: Theme.of(context).dividerColor,
-            ),
-            child: Center(
-              child: Icon(
-                icon,
-                size: 26,
-                color: unlocked ? accent : accent.withValues(alpha: 0.65),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11,
-            color: Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: 0.6),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  final double progress;
-  final Color color;
-  final Color trackColor;
-
-  _RingPainter({
-    required this.progress,
-    required this.color,
-    required this.trackColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width / 2) - 4;
-    const strokeWidth = 5.0;
-
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..color = trackColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth,
-    );
-
-    if (progress > 0) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2,
-        2 * math.pi * progress,
-        false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = strokeWidth
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
 }

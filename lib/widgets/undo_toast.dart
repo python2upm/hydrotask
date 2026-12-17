@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/hydro_state.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 
 class UndoToastOverlay extends StatefulWidget {
   const UndoToastOverlay({super.key});
@@ -22,7 +22,7 @@ class _UndoToastOverlayState extends State<UndoToastOverlay> {
     super.dispose();
   }
 
-  void _scheduleHide(HydroState state) {
+  void _scheduleHide(HydroViewModel state) {
     _timer?.cancel();
     final duration = state.toastUndoCallback != null
         ? const Duration(milliseconds: 4500)
@@ -34,7 +34,7 @@ class _UndoToastOverlayState extends State<UndoToastOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
     if (state.toastMessage != null && state.toastRevision != _lastRevision) {
       _lastRevision = state.toastRevision;
       _scheduleHide(state);

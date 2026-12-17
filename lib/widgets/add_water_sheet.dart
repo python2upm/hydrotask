@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/hydro_state.dart';
+import '../models/hydro_enums.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 
 Future<void> showAddWaterSheet(BuildContext context) {
   return showModalBottomSheet(
@@ -32,7 +33,7 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
     super.dispose();
   }
 
-  void _submitCustom(HydroState state) {
+  void _submitCustom(HydroViewModel state) {
     final raw = double.tryParse(_controller.text.trim());
     if (raw == null || raw <= 0) {
       setState(() => _error = 'Enter a valid amount');
@@ -53,7 +54,7 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<HydroState>();
+    final state = context.watch<HydroViewModel>();
     final presetsMl = [100, 250, 350, 500, 750];
 
     return Padding(

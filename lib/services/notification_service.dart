@@ -11,7 +11,7 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  /// Callback wired from AppShell / HydroState to handle real Android action taps
+  /// Callback wired from AppShell / HydroViewModel to handle real Android action taps
   void Function(String actionId)? onNotificationAction;
 
   Future<void> init() async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../state/hydro_state.dart';
+import '../viewmodels/hydro_viewmodel.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -28,7 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    context.read<HydroState>().signIn(
+    context.read<HydroViewModel>().signIn(
       emailOrUsername: _emailCtrl.text,
       newDisplayName: _isSignUp ? _nameCtrl.text : null,
     );
